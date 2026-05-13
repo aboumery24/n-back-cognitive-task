@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>اختبار الذاكرة العاملة — 2-Back</title>
+<style>
+/* ═══════════════════════════════════════
+   DESIGN TOKENS & BASE
+═══════════════════════════════════════ */
+:root {
+  --bg:           #ebebeb;
+  --surface:      #ffffff;
+  --surface-2:    #f4f4f4;
+  --border:       #d8d8d8;
+  --text:         #111111;
+  --text-muted:   #777777;
+  --accent:       #1a1a2e;
+  --accent-light: #e8e8f0;
+  --green:        #1b5e20;
+  --green-light:  #c8e6c9;
+  --danger:       #b71c1c;
+  --danger-light: #ffcdd2;
+  --mono:         'Courier New', Courier, monospace;
+  --sans:         'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  --radius:       10px;
+  --shadow:       0 1px 3px rgba(0,0,0,.06), 0 4px 20px rgba(0,0,0,.07);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  direction: rtl;
+  text-align: right;
+  overflow: hidden; /* لمنع التمرير على الهواتف */
+  touch-action: manipulation; /* تسريع استجابة اللمس */
+}
+
+.state          { display: none; width: 100%; min-height: 100vh; align-items: center; justify-content: center; padding: 1.5rem; flex-direction: column; }
+.state.active   { display: flex; }
+
+/* ═══════════════════════════════════════
+   COMPONENTS
+═══════════════════════════════════════ */
+.card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 2rem; width: 100%; max-width: 480px; }
+.card-header { padding-bottom: 1rem; margin-bottom: 1.5rem; border-bottom: 1.5px solid var(--border); }
+.card-title { font-size: 1.25rem; font-weight: 700; color: var(--accent); margin-bottom: 0.25rem; }
+.card-sub { font-size: 0.8rem; color: var(--text-muted); letter-spacing: .06em; text-transform: uppercase; }
+
+.form-group { margin-bottom: 1.2rem; }
+.form-group label { display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-muted); margin-bottom: .4rem; }
+.form-group input, .form-group select { width: 100%; padding: .75rem 1rem; border: 1.5px solid var(--border); border-radius: 7px; font-size: 1rem; background: var(--surface-2); font-family: inherit; }
+.form-group input:focus, .form-group select:focus { outline: none; border-color: var(--accent); background: #fff; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .85rem 1.5rem; border: none; border-radius: 7px; font-size: 1rem; font-weight: 600; cursor: pointer; font-family: inherit; width: 100%; transition: opacity 0.2s; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled              { opacity: .4; cursor: not-allowed; }
+.btn-primary  { background: var(--accent); color: #fff; }
+.btn-ghost    { background: var(--surface-2); color: var(--accent); border: 1.5px solid var(--border); }
+
+/* ═══════════════════════════════════════
+   INSTRUCTIONS
+═══════════════════════════════════════ */
+.instr-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 2.5rem 1.5rem; width: 100%; max-width: 580px; text-align: center; }
+.instr-title { font-size: 1.3rem; font-weight: 700; color: var(--accent); margin-bottom: 1.5rem; }
+.instr-box { background: var(--surface-2); border-radius: 8px; border-right: 4px solid var(--accent); padding: 1.25rem; font-size: 1rem; line-height: 1.7; margin-bottom: 1.5rem; }
+.instr-note { font-size: .85rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+
+/* ═══════════════════════════════════════
+   TESTING & REST (MOBILE OPTIMIZED)
+═══════════════════════════════════════ */
+#state-testing { background: var(--bg); gap: 0; }
+.test-shell { display: flex; flex-direction: column; align-items: center; gap: 2rem; width: 100%; }
+.progress-wrap { display: flex; flex-direction: column; align-items: center; gap: .6rem; width: 100%; max-width: 300px; }
+.trial-counter { font-size: .85rem; font-family: var(--mono); color: var(--text-muted); }
+.progress-track { width: 100%; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width .2s ease; }
+
+.stim-box { width: 60vw; height: 60vw; max-width: 250px; max-height: 250px; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; overflow: hidden; transition: background-color 0.1s ease; margin: 2rem 0; }
+.stim-number { font-family: var(--mono); font-size: 35vw; max-font-size: 8rem; font-weight: 700; color: var(--accent); line-height: 1; user-select: none; }
+
+/* زر الاستجابة للهواتف */
+.mobile-tap-area { width: 100%; max-width: 300px; padding: 1.5rem; background: var(--accent); color: white; border-radius: 12px; font-size: 1.2rem; font-weight: bold; text-align: center; box-shadow: var(--shadow); user-select: none; touch-action: manipulation; }
+.mobile-tap-area:active { transform: scale(0.97); background: var(--green); }
+
+.timer-box { font-size: 4rem; font-weight: 700; font-family: var(--mono); color: var(--accent); margin: 2rem 0; }
+
+.loading-spinner { border: 4px solid var(--border); border-top: 4px solid var(--accent); border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 1.5rem; }
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<section id="state-demographics" class="state active">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">اختبار الذاكرة العاملة</div>
+      <div class="card-sub">2-Back Task · Mobile Version</div>
+    </div>
+    <div class="form-group">
+      <label>الاسم الكامل (أو الرمز)</label>
+      <input type="text" id="participant-name" placeholder="أدخل اسمك الحقيقي للتسجيل" oninput="validateForm()">
+    </div>
+    <div class="form-group">
+      <label>السن</label>
+      <input type="number" id="participant-age" placeholder="مثال: 22" min="10" max="100" oninput="validateForm()">
+    </div>
+    <div class="form-group">
+      <label>الجنس</label>
+      <select id="participant-gender" onchange="validateForm()">
+        <option value="">— اختر —</option>
+        <option value="ذكر">ذكر</option>
+        <option value="أنثى">أنثى</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" id="btn-next-demo" disabled onclick="goToInstructions()">التالي &larr;</button>
+  </div>
+</section>
+
+<section id="state-instructions" class="state">
+  <div class="instr-card">
+    <div class="instr-title">تعليمات الاختبار</div>
+    <div class="instr-box">
+      سيظهر لك تسلسل من الأرقام، رقم واحد في كل مرة.
+      <br><br>
+      <strong>اضغط على الزر الأزرق الكبير أسفل الشاشة</strong> فقط إذا كان الرقم الحالي يُطابق الرقم الذي ظهر قبله <strong>بخطوتين</strong>.
+    </div>
+    <div class="instr-note">قبل البدء بالاختبار الفعلي، ستمر بمرحلة تدريبية قصيرة لفهم المهمة.</div>
+    <button class="btn btn-ghost" onclick="startPractice()">ابدأ التدريب</button>
+  </div>
+</section>
+
+<section id="state-post-practice" class="state">
+  <div class="instr-card">
+    <div class="instr-title">نهاية التدريب</div>
+    <div class="instr-box">
+      لقد أنهيت المرحلة التدريبية. الاختبار الفعلي سيبدأ الآن.
+      لن تظهر لك تغذية راجعة (ألوان) للصح أو الخطأ أثناء الاختبار الفعلي.
+    </div>
+    <div class="instr-note">يتكون الاختبار من 3 مراحل. توجد استراحة إلزامية قصيرة بين المراحل.</div>
+    <button class="btn btn-primary" onclick="startTest()">ابدأ الاختبار الفعلي</button>
+  </div>
+</section>
+
+<section id="state-rest" class="state">
+  <div class="instr-card">
+    <div class="instr-title">استراحة إلزامية</div>
+    <div class="instr-note">يرجى إراحة عينيك. ستبدأ المرحلة التالية تلقائياً بعد:</div>
+    <div class="timer-box" id="rest-timer">30</div>
+  </div>
+</section>
+
+<section id="state-testing" class="state">
+  <div class="test-shell">
+    <div class="progress-wrap">
+      <div class="trial-counter" id="trial-counter">المحاولة 0 / 120</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+    <div class="stim-box" id="stim-box">
+      <span class="stim-number" id="stim-number" style="font-size: 8rem;"></span>
+    </div>
+    <div class="mobile-tap-area" id="tap-btn">اضغط هنا عند التطابق</div>
+  </div>
+</section>
+
+<section id="state-sync" class="state">
+  <div class="instr-card" id="sync-ui">
+    <div class="loading-spinner"></div>
+    <div class="instr-title">جاري حفظ البيانات...</div>
+    <div class="instr-note">يرجى عدم إغلاق هذه الصفحة.</div>
+  </div>
+</section>
+
+<script>
+"use strict";
+
+/* ─────────────────────────────────────
+   CONFIGURATION & GOOGLE APPS SCRIPT
+───────────────────────────────────── */
+// ⚠️ ضع رابط تطبيق الويب الخاص بـ Google Apps Script هنا
+const GOOGLE_APP_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwjEGzwsL5G52Zw5V7yP3zz9fkCix7tTJoKk8PkBcWSFi8Lpm9QzvPwHDMj3JIr_WUx/exec'; 
+
+const N_BACK            = 2;
+const BLOCKS            = 3;
+const TRIALS_PER_BLOCK  = 40;
+const TOTAL_TRIALS      = BLOCKS * TRIALS_PER_BLOCK; 
+const TARGET_PCT        = 0.30;
+const LURE_PCT          = 0.15; 
+const TARGETS_PER_BLOCK = Math.round(TRIALS_PER_BLOCK * TARGET_PCT); 
+
+const PRACTICE_TRIALS   = 15;
+const PRACTICE_TARGETS  = Math.round(PRACTICE_TRIALS * TARGET_PCT);
+
+const STIM_DURATION_MS  = 500;
+const ISI_DURATION_MS   = 2000;
+const REST_DURATION_SEC = 30;
+
+const MIN_RT_MS         = 150; 
+const SD_CUTOFF         = 3;   
+
+let currentParticipant = {};
+let trials             = [];
+let trialIndex         = 0;
+let responded          = false;
+let testActive         = false;
+let isPracticeMode     = false;
+let blockBreakActive   = false;
+
+let rAF_Handle = null;
+let trialOnset = null;
+let stimHidden = false;
+
+/* ─────────────────────────────────────
+   UTILITIES
+───────────────────────────────────── */
+const $ = id => document.getElementById(id);
+const rng = (lo, hi) => Math.floor(Math.random() * (hi - lo + 1)) + lo;
+const showState = id => { document.querySelectorAll('.state').forEach(s => s.classList.remove('active')); $(id).classList.add('active'); };
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+const mean = arr => arr.length ? arr.reduce((a, b) => a + b) / arr.length : 0;
+const median = arr => {
+  if (!arr.length) return null;
+  const sorted = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+const stdDev = (arr, avg) => Math.sqrt(arr.reduce((sq, n) => sq + Math.pow(n - avg, 2), 0) / (arr.length - 1 || 1));
+
+function probit(p) {
+  const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+  const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+  const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+  const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+  const pLow = 0.02425, pHigh = 1 - pLow;
+  let q, r;
+  if (p < pLow) {
+    q = Math.sqrt(-2 * Math.log(p));
+    return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+  if (p <= pHigh) {
+    q = p - 0.5; r = q * q;
+    return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+  }
+  q = Math.sqrt(-2 * Math.log(1 - p));
+  return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+}
+
+/* ─────────────────────────────────────
+   CORE LOGIC & TRIAL GENERATION
+───────────────────────────────────── */
+function validateForm() {
+  const name = $('participant-name').value.trim();
+  const age = parseInt($('participant-age').value);
+  const gender = $('participant-gender').value;
+  $('btn-next-demo').disabled = !(name && age > 0 && gender);
+}
+
+function goToInstructions() {
+  currentParticipant = {
+    name: $('participant-name').value.trim(),
+    age: parseInt($('participant-age').value),
+    gender: $('participant-gender').value,
+  };
+  showState('state-instructions');
+}
+
+function buildBlockSequence(numTrials, numTargets, blockNo) {
+  const numNonTargets = numTrials - numTargets;
+  const numLures = Math.round(numNonTargets * LURE_PCT);
+  
+  const stimuli = new Array(numTrials).fill(null);
+  const isTarget = new Array(numTrials).fill(false);
+  const isLure = new Array(numTrials).fill(false);
+
+  const eligibleIndices = Array.from({length: numTrials - N_BACK}, (_, i) => i + N_BACK);
+  shuffle(eligibleIndices);
+  const targetIndices = new Set(eligibleIndices.slice(0, numTargets));
+  
+  let lureEligible = eligibleIndices.filter(x => !targetIndices.has(x) && x >= 3);
+  shuffle(lureEligible);
+  const lureIndices = new Set(lureEligible.slice(0, numLures));
+
+  for (let i = 0; i < numTrials; i++) {
+    if (i < N_BACK) {
+      stimuli[i] = rng(1, 9);
+    } else if (targetIndices.has(i)) {
+      stimuli[i] = stimuli[i - N_BACK];
+      isTarget[i] = true;
+    } else if (lureIndices.has(i)) {
+      let val = Math.random() < 0.5 ? stimuli[i - 1] : stimuli[i - 3];
+      if (val === stimuli[i - N_BACK]) {
+        let n; do { n = rng(1, 9); } while (n === stimuli[i - N_BACK]);
+        stimuli[i] = n;
+      } else {
+        stimuli[i] = val;
+        isLure[i] = true;
+      }
+    } else {
+      let n;
+      do { n = rng(1, 9); } while (n === stimuli[i - N_BACK] || n === stimuli[i - 1] || (i >= 3 && n === stimuli[i - 3]));
+      stimuli[i] = n;
+    }
+  }
+
+  return stimuli.map((s, i) => ({
+    blockNo: blockNo, stimulus: s, isTarget: isTarget[i], isLure: isLure[i],
+    responded: false, responseType: null, rt: null
+  }));
+}
+
+function startPractice() {
+  isPracticeMode = true;
+  trials = buildBlockSequence(PRACTICE_TRIALS, PRACTICE_TARGETS, 0); 
+  trialIndex = 0; testActive = true;
+  bindEvents();
+  $('trial-counter').textContent = `تدريب: المحاولة 1 / ${PRACTICE_TRIALS}`;
+  showState('state-testing');
+  launchTrial();
+}
+
+function startTest() {
+  isPracticeMode = false;
+  trials = [];
+  for (let b = 1; b <= BLOCKS; b++) trials = trials.concat(buildBlockSequence(TRIALS_PER_BLOCK, TARGETS_PER_BLOCK, b));
+  trialIndex = 0; testActive = true;
+  bindEvents();
+  showState('state-testing');
+  launchTrial();
+}
+
+function bindEvents() {
+  // دعم للمس والهواتف ولوحة المفاتيح معاً
+  const tapBtn = $('tap-btn');
+  tapBtn.ontouchstart = handleResponse;
+  tapBtn.onmousedown = handleResponse;
+  document.onkeydown = (e) => { if (e.code === 'Space') handleResponse(e); };
+}
+
+function unbindEvents() {
+  $('tap-btn').ontouchstart = null;
+  $('tap-btn').onmousedown = null;
+  document.onkeydown = null;
+}
+
+function launchTrial() {
+  const maxTrials = isPracticeMode ? PRACTICE_TRIALS : TOTAL_TRIALS;
+
+  if (trialIndex >= maxTrials) {
+    if (isPracticeMode) {
+      testActive = false; unbindEvents(); cancelAnimationFrame(rAF_Handle); showState('state-post-practice'); return;
+    } else {
+      return finishTest();
+    }
+  }
+
+  if (!isPracticeMode && trialIndex > 0 && trialIndex % TRIALS_PER_BLOCK === 0 && !blockBreakActive) {
+    initiateRestBlock(); return;
+  }
+
+  const trial = trials[trialIndex];
+  responded = false; stimHidden = false; blockBreakActive = false;
+
+  $('stim-box').style.backgroundColor = 'var(--surface)';
+
+  if (isPracticeMode) {
+    $('trial-counter').textContent = `تدريب: المحاولة ${trialIndex + 1} / ${maxTrials}`;
+  } else {
+    $('trial-counter').textContent = `المحاولة ${trialIndex + 1} / ${maxTrials}`;
+    $('progress-fill').style.width = `${(trialIndex / maxTrials) * 100}%`;
+  }
+  
+  $('stim-number').textContent = trial.stimulus;
+  trialOnset = performance.now();
+  rAF_Handle = requestAnimationFrame(renderTrialFrame);
+}
+
+function renderTrialFrame(timestamp) {
+  const elapsed = timestamp - trialOnset;
+  const trial = trials[trialIndex];
+
+  if (elapsed >= STIM_DURATION_MS && !stimHidden) {
+    $('stim-number').textContent = '';
+    stimHidden = true;
+  }
+
+  if (elapsed >= STIM_DURATION_MS + ISI_DURATION_MS) {
+    if (!trial.responded) trial.responseType = trial.isTarget ? 'Miss' : 'CR';
+    
+    if (isPracticeMode && !trial.responded) {
+      const box = $('stim-box');
+      box.style.backgroundColor = trial.isTarget ? 'var(--danger-light)' : 'var(--green-light)';
+      setTimeout(() => { box.style.backgroundColor = 'var(--surface)'; trialIndex++; launchTrial(); }, 300);
+    } else {
+      trialIndex++; launchTrial();
+    }
+  } else {
+    rAF_Handle = requestAnimationFrame(renderTrialFrame);
+  }
+}
+
+function initiateRestBlock() {
+  blockBreakActive = true; showState('state-rest');
+  let timeLeft = REST_DURATION_SEC; $('rest-timer').textContent = timeLeft;
+  const timerInt = setInterval(() => {
+    timeLeft--; $('rest-timer').textContent = timeLeft;
+    if (timeLeft <= 0) { clearInterval(timerInt); showState('state-testing'); launchTrial(); }
+  }, 1000);
+}
+
+function handleResponse(e) {
+  if (!testActive || blockBreakActive || responded) return;
+  if(e && e.preventDefault) e.preventDefault();
+  responded = true;
+
+  const trial = trials[trialIndex];
+  const rt = performance.now() - trialOnset;
+
+  trial.responded = true;
+  trial.responseType = trial.isTarget ? 'Hit' : 'FA';
+  trial.rt = trial.isTarget ? rt : null;
+
+  const box = $('stim-box');
+  if (isPracticeMode) {
+    box.style.backgroundColor = trial.isTarget ? 'var(--green-light)' : 'var(--danger-light)';
+  } else {
+    // محاكاة بصرية خفيفة للاستجابة
+    $('tap-btn').style.background = 'var(--green)';
+    setTimeout(() => { $('tap-btn').style.background = ''; }, 150);
+  }
+}
+
+/* ─────────────────────────────────────
+   DATA PROCESSING & SYNC TO GOOGLE DRIVE
+───────────────────────────────────── */
+function finishTest() {
+  testActive = false; unbindEvents(); cancelAnimationFrame(rAF_Handle);
+
+  const blockSummaries = {};
+
+  for (let b = 1; b <= BLOCKS; b++) {
+    const bTrials = trials.filter(t => t.blockNo === b);
+    let hits = 0, fa = 0;
+
+    bTrials.forEach(t => { if (t.responseType === 'Hit') hits++; if (t.responseType === 'FA') fa++; });
+
+    const rawHitRTs = bTrials.filter(t => t.responseType === 'Hit' && t.rt >= MIN_RT_MS).map(t => t.rt);
+    const mRT = mean(rawHitRTs); const sdRT = stdDev(rawHitRTs, mRT);
+
+    let logValidRTs = [];
+    bTrials.forEach(t => {
+      if (t.responseType === 'Hit' && t.rt !== null && t.rt >= MIN_RT_MS && Math.abs(t.rt - mRT) <= (SD_CUTOFF * sdRT)) {
+        logValidRTs.push(Math.log(t.rt));
+      }
+    });
+
+    const medLogRT = logValidRTs.length > 0 ? median(logValidRTs) : null;
+
+    const nTargets = TARGETS_PER_BLOCK; const nNonTargets = TRIALS_PER_BLOCK - TARGETS_PER_BLOCK;
+    let hitRate = hits / nTargets; let faRate = fa / nNonTargets;
+    if (hitRate === 1) hitRate = 1 - (1 / (2 * nTargets)); if (hitRate === 0) hitRate = 1 / (2 * nTargets);
+    if (faRate === 1) faRate = 1 - (1 / (2 * nNonTargets)); if (faRate === 0) faRate = 1 / (2 * nNonTargets);
+
+    const dPrime = probit(hitRate) - probit(faRate);
+    const bLures = bTrials.filter(t => t.isLure);
+    const lureFAs = bLures.filter(t => t.responseType === 'FA').length;
+    const lureFARate = bLures.length ? (lureFAs / bLures.length) : 0;
+
+    blockSummaries[`B${b}`] = {
+      dPrime: parseFloat(dPrime.toFixed(4)),
+      medLogRT: medLogRT ? parseFloat(medLogRT.toFixed(4)) : 0,
+      lureFA: parseFloat(lureFARate.toFixed(4))
+    };
+  }
+
+  currentParticipant.summaries = blockSummaries;
+  syncToGoogleDrive();
+}
+
+function syncToGoogleDrive() {
+  showState('state-sync');
+  
+  fetch(GOOGLE_APP_SCRIPT_URL, {
+    method: 'POST',
+    mode: 'no-cors', // مهم جداً لتجنب مشاكل CORS مع Google
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(currentParticipant)
+  })
+  .then(() => {
+    $('sync-ui').innerHTML = `
+      <div style="font-size: 3rem; margin-bottom: 1rem;">✅</div>
+      <div class="instr-title" style="color: var(--green);">تم حفظ بياناتك بنجاح</div>
+      <div class="instr-note">شكراً لمشاركتك في هذا البحث. يمكنك إغلاق هذه الصفحة الآن.</div>
+    `;
+  })
+  .catch(error => {
+    $('sync-ui').innerHTML = `
+      <div style="font-size: 3rem; margin-bottom: 1rem;">❌</div>
+      <div class="instr-title" style="color: var(--danger);">حدث خطأ في الاتصال</div>
+      <div class="instr-note">تعذر إرسال البيانات. يرجى التقاط صورة لهذه الشاشة وإرسالها للباحث.</div>
+      <pre dir="ltr" style="font-size: 10px; text-align: left;">${JSON.stringify(currentParticipant.summaries)}</pre>
+    `;
+  });
+}
+</script>
+</body>
+</html>
